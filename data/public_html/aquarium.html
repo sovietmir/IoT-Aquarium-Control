@@ -1,0 +1,832 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Aquarium Controller</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #1a1a2e, #16213e);
+            color: #eee;
+            min-height: 100vh;
+            padding: 20px;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        h1 {
+            text-align: center;
+            font-weight: 300;
+            font-size: 2.5rem;
+            margin-bottom: 30px;
+            color: #00d2ff;
+            text-shadow: 0 0 20px rgba(0, 210, 255, 0.3);
+        }
+        
+        /* WebSocket Status */
+        .ws-status {
+            text-align: center;
+            padding: 8px 16px;
+            margin-bottom: 20px;
+            border-radius: 20px;
+            display: inline-block;
+            font-size: 0.9rem;
+            font-weight: 500;
+        }
+        .ws-connected {
+            background: rgba(0, 200, 83, 0.2);
+            color: #69f0ae;
+            border: 1px solid rgba(0, 200, 83, 0.3);
+        }
+        .ws-disconnected {
+            background: rgba(211, 47, 47, 0.2);
+            color: #ff8a80;
+            border: 1px solid rgba(211, 47, 47, 0.3);
+        }
+        .ws-container {
+            text-align: center;
+            margin-bottom: 20px;
+        }
+        
+        .card {
+            background: rgba(255, 255, 255, 0.05);
+            backdrop-filter: blur(10px);
+            border-radius: 16px;
+            padding: 25px;
+            margin-bottom: 25px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+        }
+        .card h2 {
+            font-weight: 300;
+            font-size: 1.5rem;
+            margin-bottom: 20px;
+            color: #00d2ff;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+            padding-bottom: 10px;
+        }
+        
+        /* Sensor Grid */
+        .sensor-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 20px;
+        }
+        .sensor-card {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 12px;
+            padding: 20px;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            transition: all 0.3s ease;
+        }
+        .sensor-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 20px rgba(0, 210, 255, 0.1);
+        }
+        .sensor-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+        .sensor-name {
+            font-size: 1.2rem;
+            font-weight: 500;
+        }
+        .sensor-time {
+            font-size: 0.75rem;
+            color: #888;
+        }
+        .sensor-data {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+        .sensor-reading {
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 8px;
+            padding: 12px;
+            text-align: center;
+            position: relative;
+            overflow: hidden;
+        }
+        .sensor-reading .label {
+            font-size: 0.75rem;
+            color: #888;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        .sensor-reading .value {
+            font-size: 1.5rem;
+            font-weight: 600;
+            margin-top: 4px;
+            transition: all 0.3s ease;
+        }
+        /* Animation for changed values */
+        .sensor-reading .value.changed {
+            animation: valuePulse 0.6s ease;
+        }
+        @keyframes valuePulse {
+            0% { transform: scale(1); }
+            30% { transform: scale(1.2); color: #00d2ff; }
+            70% { transform: scale(0.95); }
+            100% { transform: scale(1); }
+        }
+        .value-temp {
+            color: #ff6b6b;
+        }
+        .value-humidity {
+            color: #4ecdc4;
+        }
+        .value-temp-water {
+            color: #4dabf7;
+        }
+        .value-temp-air {
+            color: #ffa94d;
+        }
+        
+        /* Relay Grid */
+        .relay-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+            gap: 15px;
+        }
+        .relay-item {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 12px;
+            padding: 15px;
+            text-align: center;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            transition: all 0.3s ease;
+        }
+        .relay-item:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 20px rgba(0, 210, 255, 0.15);
+        }
+        .relay-name {
+            font-size: 1.1rem;
+            font-weight: 500;
+            margin-bottom: 8px;
+        }
+        .relay-pin {
+            font-size: 0.8rem;
+            color: #888;
+            margin-bottom: 10px;
+        }
+        .relay-status {
+            font-size: 0.9rem;
+            padding: 4px 12px;
+            border-radius: 20px;
+            display: inline-block;
+            margin-bottom: 12px;
+        }
+        .status-on {
+            background: #00c853;
+            color: #fff;
+        }
+        .status-off {
+            background: #d32f2f;
+            color: #fff;
+        }
+        .relay-buttons {
+            display: flex;
+            gap: 8px;
+            justify-content: center;
+        }
+        
+        /* Buttons */
+        .btn {
+            padding: 8px 20px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 0.85rem;
+            font-weight: 600;
+            transition: all 0.2s ease;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        .btn-open {
+            background: #00c853;
+            color: #fff;
+        }
+        .btn-open:hover {
+            background: #00e676;
+            transform: scale(1.05);
+        }
+        .btn-close {
+            background: #d32f2f;
+            color: #fff;
+        }
+        .btn-close:hover {
+            background: #f44336;
+            transform: scale(1.05);
+        }
+        .btn-refresh {
+            background: #2979ff;
+            color: #fff;
+            padding: 8px 20px;
+        }
+        .btn-refresh:hover {
+            background: #448aff;
+            transform: scale(1.05);
+        }
+        .btn-primary {
+            background: #00d2ff;
+            color: #1a1a2e;
+            padding: 8px 24px;
+        }
+        .btn-primary:hover {
+            background: #4de8ff;
+            transform: scale(1.05);
+        }
+        .btn-secondary {
+            background: #7c4dff;
+            color: #fff;
+        }
+        .btn-secondary:hover {
+            background: #9d6eff;
+            transform: scale(1.05);
+        }
+        .btn-small {
+            padding: 4px 12px;
+            font-size: 0.75rem;
+        }
+        
+        .control-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 15px;
+            align-items: center;
+            margin-top: 10px;
+        }
+        .control-group {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+        .control-group label {
+            font-size: 0.9rem;
+            color: #aaa;
+        }
+        select, input[type="text"], input[type="number"] {
+            padding: 8px 14px;
+            border-radius: 8px;
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            background: rgba(255, 255, 255, 0.08);
+            color: #eee;
+            font-size: 0.9rem;
+            outline: none;
+            transition: all 0.2s ease;
+            width: 120px;
+        }
+        select:focus, input[type="text"]:focus, input[type="number"]:focus {
+            border-color: #00d2ff;
+            box-shadow: 0 0 20px rgba(0, 210, 255, 0.15);
+        }
+        select option {
+            background: #1a1a2e;
+            color: #eee;
+        }
+        .status-message {
+            padding: 12px 18px;
+            border-radius: 8px;
+            margin-top: 15px;
+            font-size: 0.9rem;
+            display: none;
+        }
+        .status-message.success {
+            display: block;
+            background: rgba(0, 200, 83, 0.15);
+            border: 1px solid rgba(0, 200, 83, 0.3);
+            color: #69f0ae;
+        }
+        .status-message.error {
+            display: block;
+            background: rgba(211, 47, 47, 0.15);
+            border: 1px solid rgba(211, 47, 47, 0.3);
+            color: #ff8a80;
+        }
+        .status-message.info {
+            display: block;
+            background: rgba(41, 121, 255, 0.15);
+            border: 1px solid rgba(41, 121, 255, 0.3);
+            color: #82b1ff;
+        }
+        .log-level-display {
+            color: #00d2ff;
+            font-weight: 600;
+        }
+        
+        .last-update {
+            text-align: right;
+            font-size: 0.8rem;
+            color: #666;
+            margin-top: 10px;
+            font-style: italic;
+        }
+        
+        /* Periodicity control */
+        .periodicity-control {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+        
+        @media (max-width: 600px) {
+            .relay-grid {
+                grid-template-columns: 1fr 1fr;
+            }
+            .sensor-grid {
+                grid-template-columns: 1fr;
+            }
+            .sensor-data {
+                grid-template-columns: 1fr 1fr;
+            }
+            .control-row {
+                flex-direction: column;
+                align-items: stretch;
+            }
+            .control-group {
+                justify-content: space-between;
+            }
+            h1 {
+                font-size: 1.8rem;
+            }
+            input[type="number"] {
+                width: 80px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🐠 Aquarium Controller</h1>
+        
+        <!-- WebSocket Status -->
+        <div class="ws-container">
+            <span id="wsStatus" class="ws-status ws-disconnected">🔴 Disconnected</span>
+        </div>
+
+        <!-- Sensors Section -->
+        <div class="card">
+            <h2>🌡️ Real-time Sensor Readings</h2>
+            <div style="margin-bottom: 15px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center;">
+                <button class="btn btn-refresh" onclick="manualRequest()">🔄 Request Update</button>
+                <div class="periodicity-control">
+                    <label for="periodicity">Periodicity (ms):</label>
+                    <input type="number" id="periodicity" name="periodicity" value="5000" min="1000" step="500">
+                    <button class="btn btn-secondary btn-small" onclick="setPeriodicity()">Set</button>
+                </div>
+                <span style="color: #888; font-size: 0.9rem;" id="sensorLastUpdate">Last update: --</span>
+            </div>
+            <div id="sensorContainer" class="sensor-grid">
+                <p style="grid-column: 1/-1; text-align: center; color: #888;">Waiting for sensor data...</p>
+            </div>
+        </div>
+
+        <!-- Relays Section -->
+        <div class="card">
+            <h2>🔌 Relays</h2>
+            <div style="margin-bottom: 15px;">
+                <button class="btn btn-refresh" onclick="refreshAllRelays()">🔄 Refresh All</button>
+            </div>
+            <div id="relayContainer" class="relay-grid">
+                <p style="grid-column: 1/-1; text-align: center; color: #888;">Loading relays...</p>
+            </div>
+        </div>
+
+        <!-- Mode Control -->
+        <div class="card">
+            <h2>⚙️ Mode Control</h2>
+            <div class="control-row">
+                <div class="control-group">
+                    <label for="modeSelect">Current Mode:</label>
+                    <select id="modeSelect" onchange="setMode()">
+                        <option value="manual">Manual</option>
+                        <option value="automatic">Auto</option> 
+                        <option value="semi-automatic">Semi-Autot</option>
+                    </select>
+                    <button class="btn btn-primary" onclick="setMode()">Apply Mode</button>
+                </div>
+                <div class="control-group">
+                    <button class="btn btn-refresh" onclick="getMode()">🔄 Get Current Mode</button>
+                    <span id="modeDisplay" style="color: #00d2ff; font-weight: 600;">-</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Log Level Control -->
+        <div class="card">
+            <h2>📝 Log Level</h2>
+            <div class="control-row">
+                <div class="control-group">
+                    <label for="logLevelSelect">Set Log Level:</label>
+                    <select id="logLevelSelect">
+                        <option value="none">None</option>
+                        <option value="info">Info</option>
+                        <option value="verbose">Verbose</option>
+                        <option value="debug">Debug</option>
+                    </select>
+                    <button class="btn btn-secondary" onclick="setLogLevel()">Apply</button>
+                </div>
+                <div class="control-group">
+                    <button class="btn btn-refresh" onclick="getLogLevel()">🔄 Get Current Log Level</button>
+                    <span id="logLevelDisplay" class="log-level-display">-</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Status Message -->
+        <div id="statusMessage" class="status-message"></div>
+    </div>
+
+    <script>
+        // ============= CONFIGURATION =============
+        const API_BASE = ''; // Leave empty if serving from same ESP8266
+        
+        // WebSocket reference
+        let websocket = null;
+        let previousSensorData = {};
+
+        // ============= HELPER FUNCTIONS =============
+
+        function showStatus(message, type = 'info') {
+            const el = document.getElementById('statusMessage');
+            el.textContent = message;
+            el.className = 'status-message ' + type;
+            if (type !== 'error') {
+                clearTimeout(el._timeout);
+                el._timeout = setTimeout(() => {
+                    el.className = 'status-message';
+                }, 5000);
+            }
+        }
+
+        async function apiCall(endpoint, params = {}, method = 'GET', body = null) {
+            const url = new URL(API_BASE + endpoint, window.location.origin);
+            Object.keys(params).forEach(key => url.searchParams.append(key, params[key]));
+
+            try {
+                const options = { method };
+                if (body) {
+                    options.headers = { 'Content-Type': 'application/json' };
+                    options.body = JSON.stringify(body);
+                }
+                const response = await fetch(url.toString(), options);
+                const data = await response.json();
+                return data;
+            } catch (error) {
+                showStatus('Network error: ' + error.message, 'error');
+                return null;
+            }
+        }
+
+        // ============= WEBSOCKET FUNCTIONS =============
+
+        function connectWebSocket() {
+            const wsUrl = 'ws://' + window.location.hostname + ':81';
+            console.log('Connecting to WebSocket at:', wsUrl);
+            
+            try {
+                websocket = new WebSocket(wsUrl);
+
+                websocket.onopen = function() {
+                    console.log('WebSocket is connected');
+                    const statusEl = document.getElementById('wsStatus');
+                    statusEl.textContent = '🟢 Connected';
+                    statusEl.className = 'ws-status ws-connected';
+                };
+
+                websocket.onmessage = function(event) {
+                    try {
+                        const data = JSON.parse(event.data);
+                        console.log('WebSocket data received:', data);
+                        updateSensorDataDisplay(data);
+                    } catch (e) {
+                        console.error('Failed to parse WebSocket data:', e);
+                    }
+                };
+
+                websocket.onclose = function() {
+                    console.log('WebSocket is closed');
+                    const statusEl = document.getElementById('wsStatus');
+                    statusEl.textContent = '🔴 Disconnected';
+                    statusEl.className = 'ws-status ws-disconnected';
+                    // Try to reconnect after 5 seconds
+                    setTimeout(connectWebSocket, 5000);
+                };
+
+                websocket.onerror = function(error) {
+                    console.error('WebSocket error:', error);
+                };
+            } catch (e) {
+                console.error('Failed to create WebSocket:', e);
+                setTimeout(connectWebSocket, 5000);
+            }
+        }
+
+        // ============= SENSOR FUNCTIONS =============
+
+        // Create sensor UI if not exists
+        function createSensorUI() {
+            const container = document.getElementById('sensorContainer');
+            
+            // Check if already created
+            if (container.querySelector('.sensor-card')) {
+                return;
+            }
+
+            container.innerHTML = `
+                <!-- DS18B20 Card -->
+                <div class="sensor-card">
+                    <div class="sensor-header">
+                        <span class="sensor-name">🌊 DS18B20</span>
+                        <span class="sensor-time" id="ds18b20Time">--</span>
+                    </div>
+                    <div class="sensor-data">
+                        <div class="sensor-reading">
+                            <div class="label">Water Temperature</div>
+                            <div class="value value-temp-water" id="waterTemp">--°C</div>
+                        </div>
+                        <div class="sensor-reading">
+                            <div class="label">Air Temperature</div>
+                            <div class="value value-temp-air" id="airTemp">--°C</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- AHT10 Card -->
+                <div class="sensor-card">
+                    <div class="sensor-header">
+                        <span class="sensor-name">🌡️ AHT10</span>
+                        <span class="sensor-time" id="aht10Time">--</span>
+                    </div>
+                    <div class="sensor-data">
+                        <div class="sensor-reading">
+                            <div class="label">Temperature</div>
+                            <div class="value value-temp" id="envTemp">--°C</div>
+                        </div>
+                        <div class="sensor-reading">
+                            <div class="label">Humidity</div>
+                            <div class="value value-humidity" id="humidity">--%</div>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        // Update sensor display with WebSocket data
+        function updateSensorDataDisplay(data) {
+            createSensorUI();
+
+            // Update DS18B20 data
+            if (data.temperature1 !== undefined) {
+                const waterTempEl = document.getElementById('waterTemp');
+                const newValue = data.temperature1.toFixed(1) + '°C';
+                if (waterTempEl.textContent !== newValue) {
+                    waterTempEl.textContent = newValue;
+                    waterTempEl.classList.remove('changed');
+                    void waterTempEl.offsetWidth; // Trigger reflow
+                    waterTempEl.classList.add('changed');
+                }
+            }
+            if (data.temperature2 !== undefined) {
+                const airTempEl = document.getElementById('airTemp');
+                const newValue = data.temperature2.toFixed(1) + '°C';
+                if (airTempEl.textContent !== newValue) {
+                    airTempEl.textContent = newValue;
+                    airTempEl.classList.remove('changed');
+                    void airTempEl.offsetWidth;
+                    airTempEl.classList.add('changed');
+                }
+            }
+            if (data.time) {
+                document.getElementById('ds18b20Time').textContent = data.time;
+            }
+
+            // Update AHT10 data
+            if (data.temperature !== undefined) {
+                const envTempEl = document.getElementById('envTemp');
+                const newValue = data.temperature.toFixed(1) + '°C';
+                if (envTempEl.textContent !== newValue) {
+                    envTempEl.textContent = newValue;
+                    envTempEl.classList.remove('changed');
+                    void envTempEl.offsetWidth;
+                    envTempEl.classList.add('changed');
+                }
+            }
+            if (data.humidity !== undefined) {
+                const humidityEl = document.getElementById('humidity');
+                const newValue = data.humidity.toFixed(1) + '%';
+                if (humidityEl.textContent !== newValue) {
+                    humidityEl.textContent = newValue;
+                    humidityEl.classList.remove('changed');
+                    void humidityEl.offsetWidth;
+                    humidityEl.classList.add('changed');
+                }
+            }
+            if (data.time && !document.getElementById('aht10Time').textContent.includes('--')) {
+                // Only update if we have AHT10 specific time, or use same time
+                if (data.sensor === 'AHT10') {
+                    document.getElementById('aht10Time').textContent = data.time;
+                }
+            }
+
+            // Update last update time
+            const now = new Date();
+            document.getElementById('sensorLastUpdate').textContent = 
+                'Last update: ' + now.toLocaleTimeString();
+
+            // Store previous data
+            previousSensorData = { ...data };
+        }
+
+        // Manual request for sensor data
+        async function manualRequest() {
+            try {
+                const data = await apiCall('/api/getLastMetricsDS18B20');
+                if (data) {
+                    // Also get AHT10 data
+                    const ahtData = await apiCall('/api/getLastMetricsAHT10');
+                    if (ahtData) {
+                        // Merge data
+                        const mergedData = { ...data, ...ahtData };
+                        updateSensorDataDisplay(mergedData);
+                    } else {
+                        updateSensorDataDisplay(data);
+                    }
+                }
+            } catch (error) {
+                console.error('Error fetching sensor data:', error);
+            }
+        }
+
+        // Get periodicity
+        async function getPeriodicity() {
+            const data = await apiCall('/api/getPeriodicityDS18B20');
+            if (data && data.periodicity !== undefined) {
+                document.getElementById('periodicity').value = data.periodicity;
+            }
+        }
+
+        // Set periodicity
+        async function setPeriodicity() {
+            const periodicity = parseInt(document.getElementById('periodicity').value, 10);
+            if (isNaN(periodicity) || periodicity < 100) {
+                showStatus('Please enter a valid periodicity (minimum 100ms)', 'error');
+                return;
+            }
+
+            const data = await apiCall('/api/setPeriodicityDS18B20', {}, 'POST', { periodicity: periodicity });
+            if (data && data.status === 1) {
+                showStatus(`✅ Periodicity set to ${periodicity}ms`, 'success');
+                getPeriodicity();
+            } else if (data) {
+                showStatus(`❌ Failed to set periodicity: ${data.error || 'Unknown error'}`, 'error');
+            }
+        }
+
+        // ============= RELAY FUNCTIONS =============
+
+        async function getAllRelaysStatus() {
+            return await apiCall('/api/getAllRelaysStatus');
+        }
+
+        async function openRelay(relayName) {
+            const data = await apiCall('/api/openRelay', { relayName: relayName });
+            if (data && data.status === 1) {
+                showStatus(`✅ Relay "${relayName}" opened successfully`, 'success');
+                refreshAllRelays();
+            } else if (data) {
+                showStatus(`❌ Failed to open "${relayName}": ${data.error || 'Unknown error'}`, 'error');
+            }
+            return data;
+        }
+
+        async function closeRelay(relayName) {
+            const data = await apiCall('/api/closeRelay', { relayName: relayName });
+            if (data && data.status === 1) {
+                showStatus(`✅ Relay "${relayName}" closed successfully`, 'success');
+                refreshAllRelays();
+            } else if (data) {
+                showStatus(`❌ Failed to close "${relayName}": ${data.error || 'Unknown error'}`, 'error');
+            }
+            return data;
+        }
+
+        async function refreshAllRelays() {
+            const container = document.getElementById('relayContainer');
+            container.innerHTML = '<p style="grid-column: 1/-1; text-align: center; color: #888;">Loading...</p>';
+
+            const data = await getAllRelaysStatus();
+            
+            if (!data) {
+                container.innerHTML = '<p style="grid-column: 1/-1; text-align: center; color: #ff8a80;">Failed to load relays</p>';
+                return;
+            }
+
+            if (!Array.isArray(data) || data.length === 0) {
+                container.innerHTML = '<p style="grid-column: 1/-1; text-align: center; color: #888;">No relays registered</p>';
+                return;
+            }
+
+            container.innerHTML = '';
+            data.forEach(relay => {
+                const div = document.createElement('div');
+                div.className = 'relay-item';
+                const isOn = relay.status === 'ON';
+                div.innerHTML = `
+                    <div class="relay-name">${relay.name}</div>
+                    <div class="relay-pin">GPIO ${relay.pin}</div>
+                    <div class="relay-status ${isOn ? 'status-on' : 'status-off'}">${relay.status}</div>
+                    <div class="relay-buttons">
+                        <button class="btn btn-open" onclick="openRelay('${relay.name}')">Open</button>
+                        <button class="btn btn-close" onclick="closeRelay('${relay.name}')">Close</button>
+                    </div>
+                `;
+                container.appendChild(div);
+            });
+        }
+
+                // ============= MODE FUNCTIONS =============
+
+                async function getMode() {
+            const data = await apiCall('/api/getMode');
+            if (data) {
+                document.getElementById('modeDisplay').textContent = `${data.mode} (${data.modeValue})`;
+                document.getElementById('modeSelect').value = data.mode.toString();
+                showStatus(`Current mode: ${data.mode}`, 'info');
+            }
+            return data;
+        }
+
+        async function setMode() {
+            const modeValue = document.getElementById('modeSelect').value;
+            const data = await apiCall('/api/setMode', { mode: modeValue });
+            if (data && data.status === 1) {
+                document.getElementById('modeDisplay').textContent = `${data.mode} (${data.modeValue})`;
+                showStatus(`✅ Mode set to: ${data.mode}`, 'success');
+            } else if (data) {
+                showStatus(`❌ Failed to set mode: ${data.error || 'Unknown error'}`, 'error');
+            }
+            return data;
+        }
+
+        // ============= LOG LEVEL FUNCTIONS =============
+
+        async function getLogLevel() {
+            const data = await apiCall('/api/getLogLevel');
+            if (data) {
+                document.getElementById('logLevelDisplay').textContent = data.LogLevel;
+                document.getElementById('logLevelSelect').value = data.LogLevel;
+                showStatus(`Current log level: ${data.LogLevel}`, 'info');
+            }
+            return data;
+        }
+
+        async function setLogLevel() {
+            const levelValue = document.getElementById('logLevelSelect').value;
+            
+            const data = await apiCall('/api/setLogLevel', { level: levelValue });
+            if (data && data.status === 1) {
+                document.getElementById('logLevelDisplay').textContent = data.LogLevel;
+                showStatus(`✅ Log level set to: ${data.LogLevel}`, 'success');
+            } else if (data) {
+                showStatus(`❌ Failed to set log level: ${data.error || 'Unknown error'}`, 'error');
+            }
+            return data;
+        }
+
+        // ============= INITIALIZATION =============
+
+        // Load everything on page load
+        window.onload = function() {
+            // Create initial sensor UI
+            createSensorUI();
+            
+            // Connect WebSocket
+            connectWebSocket();
+            
+            // Load initial data
+            getPeriodicity();
+            manualRequest();
+            refreshAllRelays();
+            getMode();
+            getLogLevel();
+
+            // Auto-refresh relays every 10 seconds (sensors are updated via WebSocket)
+            //setInterval(refreshAllRelays, 10000);
+        };
+    </script>
+</body>
+</html>

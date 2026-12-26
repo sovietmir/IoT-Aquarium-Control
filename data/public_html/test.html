@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WebSocket Test</title>
+    <script>
+        let websocket;
+
+        // Establish a WebSocket connection
+        function connectWebSocket() {
+            websocket = new WebSocket('ws://' + window.location.hostname + ':81'); // Assuming WebSocket runs on port 81
+
+            websocket.onopen = function(event) {
+                console.log('WebSocket is connected');
+                document.getElementById('status').textContent = "Connected to WebSocket!";
+            };
+
+            websocket.onmessage = function(event) {
+                console.log('Received message: ' + event.data);
+                document.getElementById('received').textContent = "Received: " + event.data;
+            };
+
+            websocket.onclose = function(event) {
+                console.log('WebSocket is closed');
+                document.getElementById('status').textContent = "Disconnected from WebSocket.";
+            };
+
+            websocket.onerror = function(error) {
+                console.log('WebSocket error: ' + error);
+            };
+        }
+
+        // Send message to WebSocket
+        function sendMessage() {
+            const message = document.getElementById('message').value;
+            websocket.send(message);
+            console.log('Sent message: ' + message);
+        }
+
+        // Close WebSocket connection
+        function closeWebSocket() {
+            websocket.close();
+        }
+    </script>
+</head>
+<body>
+    <h1>WebSocket Test</h1>
+    <div id="status">Disconnected from WebSocket</div>
+    <button onclick="connectWebSocket()">Connect WebSocket</button>
+    <br><br>
+    <input type="text" id="message" placeholder="Type message">
+    <button onclick="sendMessage()">Send Message</button>
+    <button onclick="closeWebSocket()">Disconnect WebSocket</button>
+    <p id="received"></p>
+</body>
+</html>
