@@ -1,7 +1,7 @@
 #ifndef COMMON_H
 #define COMMON_H
 
-constexpr const char* IoTclassName = "EnergyMonitor"; // Energy Monitor
+constexpr const char* IoTclassName = "Aquarium";
 
 
 //#define INDICATOR 14        // Green LED, to inticate modes 
